@@ -20,6 +20,7 @@ MAX_IMAGE = 5 * 1024 * 1024
 MAX_LOG = 20000
 MAX_UNIT_LOG = 10000
 MAX_SKIPPED = 200
+MAX_MESSAGE = 500
 
 EXCLUDED_DIRS = {"node_modules", "target", "build", "dist", "out", "bin", ".git", ".gradle", ".github", ".idea", ".vscode",
                  ".next", ".cache", "__pycache__", "coverage"}
@@ -113,6 +114,18 @@ def compile_java(root, temp):
     return result
 
 
+def commit_message():
+    """이번 푸시의 가장 최근 커밋 메시지. 읽지 못하면 빈 문자열(제출은 그대로 진행한다)."""
+    try:
+        p = subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=20)
+        if p.returncode == 0:
+            return p.stdout.strip()[:MAX_MESSAGE]
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return ""
+
+
 def read_log():
     path = os.environ.get("COMPILE_LOG_FILE")
     if not path or not os.path.exists(path):
@@ -127,12 +140,13 @@ def main():
     if os.environ.get("LW_COMPILE") == "java":
         compiles = compile_java(os.getcwd(), temp)
         whole = compiles[""]
-        meta = {"compile": whole["status"], "log": whole["log"], "compiles": compiles, "skipped": skipped}
+        meta = {"compile": whole["status"], "log": whole["log"], "compiles": compiles, "skipped": skipped,
+                "message": commit_message()}
     else:
         compile_result = os.environ.get("COMPILE_RESULT", "NONE")
         if compile_result not in ("OK", "FAIL"):
             compile_result = "NONE"
-        meta = {"compile": compile_result, "log": read_log(), "skipped": skipped}
+        meta = {"compile": compile_result, "log": read_log(), "skipped": skipped, "message": commit_message()}
     archive = os.path.join(temp, "lw-submit.zip")
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(".lw-meta.json", json.dumps(meta, ensure_ascii=False))
