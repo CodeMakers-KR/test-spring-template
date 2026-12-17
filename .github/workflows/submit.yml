@@ -19,6 +19,8 @@ env:
 
 jobs:
   submit:
+    # 템플릿 저장소 자체에서는 제출하지 않습니다(학생이 템플릿으로 만든 저장소에서만 동작).
+    if: ${{ !github.event.repository.is_template }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
